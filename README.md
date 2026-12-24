@@ -6,7 +6,7 @@ AirBridge Lite 是一款轻量级 macOS 菜单栏音频工具。它将 Mac 的�
 
 > 当前版本：**v0.3.0** · macOS 14.2+ · Apple Silicon (ARM64)
 
-[下载最新版本](https://github.com/ZhuxunChen/AirBridgeLite/releases/latest) · [版本记录](https://github.com/ZhuxunChen/AirBridgeLite/releases)
+**[⬇️ 直接下载 AirBridge Lite v0.3.0（macOS ARM64 · ZIP）](https://github.com/ZhuxunChen/AirBridgeLite/raw/refs/heads/main/dist/AirBridgeLite-0.3-macOS-arm64.zip)** · [发布说明](https://github.com/ZhuxunChen/AirBridgeLite/releases/latest) · [版本记录](https://github.com/ZhuxunChen/AirBridgeLite/releases)
 
 ## 核心功能
 
