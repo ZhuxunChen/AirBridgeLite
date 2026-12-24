@@ -1,0 +1,42 @@
+name: AirBridge Lite 0.2 dual-output build
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: airbridge-private-macos
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and unpack new source
+        run: |
+          echo 'a028185132e4976adfcb4ce4a057ca0b944398973428aa00f65109e9a56df057  AirBridgeLite-0.2-source.zip' | shasum -a 256 -c
+          unzip -q AirBridgeLite-0.2-source.zip
+          test "$(uname -m)" = arm64
+      - name: Check native source and synchronized delay buffer
+        working-directory: AirBridgeLite
+        run: |
+          xcrun swiftc -version
+          xcrun swiftc -typecheck -swift-version 5 -target arm64-apple-macos14.2 -import-objc-header Sources/PCMRing.h Sources/*.swift
+          cc -std=c11 -Wall -Wextra -Werror Sources/PCMRing.c tests/ring_test.c -o /tmp/airbridge-ring-test
+          /tmp/airbridge-ring-test
+      - name: Compile native app and sender
+        working-directory: AirBridgeLite
+        run: bash build-mac.sh
+      - name: Verify and store signed bundle privately
+        run: |
+          codesign --verify --deep --strict AirBridgeLite/build/AirBridgeLite.app
+          file AirBridgeLite/build/AirBridgeLite.app/Contents/MacOS/AirBridgeLite AirBridgeLite/build/AirBridgeLite.app/Contents/Resources/nyxr
+          AirBridgeLite/build/AirBridgeLite.app/Contents/Resources/nyxr --help >/dev/null
+          mkdir -p dist
+          ditto -c -k --sequesterRsrc --keepParent AirBridgeLite/build/AirBridgeLite.app dist/AirBridgeLite-0.2-macOS-arm64.zip
+          shasum -a 256 dist/AirBridgeLite-0.2-macOS-arm64.zip
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add dist/AirBridgeLite-0.2-macOS-arm64.zip
+          git commit -m 'Store signed AirBridge Lite 0.2 dual-output app'
+          git push origin HEAD:main
