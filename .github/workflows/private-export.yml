@@ -1,0 +1,28 @@
+name: Export existing app to private repository
+on:
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: write
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - name: Retrieve successful build artifact from this repository
+        uses: actions/download-artifact@v4
+        with:
+          name: AirBridgeLite-macOS-arm64
+          run-id: 51637852197
+          github-token: ${{ github.token }}
+          path: dist
+      - name: Verify exact signed package and store privately
+        run: |
+          echo '17f259fda7bda8a6f3823f9b1b1e2e5c7c6840636d8e2521d86d523d86569d90  dist/AirBridgeLite-macOS-arm64.zip' | sha256sum -c
+          unzip -tq dist/AirBridgeLite-macOS-arm64.zip
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add dist/AirBridgeLite-macOS-arm64.zip
+          git commit -m 'Store verified compiled app in private build repository'
+          git push origin HEAD:main
