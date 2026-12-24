@@ -1,0 +1,45 @@
+name: AirBridge Lite macOS build
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: airbridge-private-macos
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and unpack the authorized source snapshot
+        run: |
+          echo '08434f55ebac46bdbc20715eb066b2a0679c624633f451cf7c7d163e4c845c2b  AirBridgeLite-0.1-source.zip' | shasum -a 256 -c
+          unzip -q AirBridgeLite-0.1-source.zip
+          test "$(uname -m)" = arm64
+      - name: Check native source before full build
+        working-directory: AirBridgeLite
+        run: |
+          xcrun swiftc -version
+          xcrun swiftc -typecheck -swift-version 5 -target arm64-apple-macos14.2 -import-objc-header Sources/PCMRing.h Sources/*.swift
+          cc -std=c11 -Wall -Wextra -Werror Sources/PCMRing.c tests/ring_test.c -o /tmp/airbridge-ring-test
+          /tmp/airbridge-ring-test
+      - name: Build and locally sign the Apple Silicon app
+        working-directory: AirBridgeLite
+        run: |
+          rustc --version
+          cargo --version
+          bash build-mac.sh
+      - name: Verify and package application
+        working-directory: AirBridgeLite
+        run: |
+          codesign --verify --strict build/AirBridgeLite.app
+          file build/AirBridgeLite.app/Contents/MacOS/AirBridgeLite build/AirBridgeLite.app/Contents/Resources/nyxr
+          ditto -c -k --sequesterRsrc --keepParent build/AirBridgeLite.app AirBridgeLite-macOS-arm64.zip
+          shasum -a 256 AirBridgeLite-macOS-arm64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AirBridgeLite-macOS-arm64
+          path: AirBridgeLite/AirBridgeLite-macOS-arm64.zip
+          retention-days: 1
+          if-no-files-found: error
