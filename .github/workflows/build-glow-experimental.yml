@@ -1,0 +1,85 @@
+name: AirBridge Lite 0.5.0 Glow experimental build
+on:
+  push:
+    branches:
+      - experiment/homepod-glow-050
+    paths:
+      - AirBridgeLite-0.5.0-Glow-source.zip
+      - .github/workflows/build-glow-experimental.yml
+permissions:
+  contents: read
+concurrency:
+  group: airbridge-glow-experimental
+  cancel-in-progress: true
+jobs:
+  build:
+    if: github.repository == 'ZhuxunChen/AirBridgeLite' && github.ref == 'refs/heads/experiment/homepod-glow-050'
+    runs-on: macos-15
+    timeout-minutes: 30
+    env:
+      MACOSX_DEPLOYMENT_TARGET: '14.2'
+      CARGO_TERM_COLOR: never
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Verify experimental source and standard ARM runner
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          echo 'f90f8b9b1318f5c0376a1d6c7c990b1085a25a68248fe9c57bf2973582f2a2f9  AirBridgeLite-0.5.0-Glow-source.zip' | shasum -a 256 -c
+          unzip -tq AirBridgeLite-0.5.0-Glow-source.zip
+          unzip -q AirBridgeLite-0.5.0-Glow-source.zip
+          xcrun swiftc -version
+          rustc --version
+          cargo --version
+      - name: Typecheck and native regressions (no audio playback)
+        working-directory: AirBridgeLite
+        run: |
+          set -euo pipefail
+          python3 prepare_sender.py
+          xcrun swiftc -typecheck -swift-version 5 -target arm64-apple-macos14.2 -import-objc-header Sources/PCMRing.h Sources/*.swift
+          cc -std=c11 -Wall -Wextra -Werror -I Sources Sources/PCMRing.c tests/ring_test.c -o /tmp/ab-ring-test
+          /tmp/ab-ring-test
+          cc -std=c11 -O2 -Wall -Wextra -Werror -I Sources Sources/Timeline.c tests/timeline_test.c -lm -o /tmp/ab-timeline-test
+          /tmp/ab-timeline-test
+          cc -std=c11 -O2 -Wall -Wextra -Werror -I Sources Sources/SourceTimeline.c tests/source_timeline_test.c -lm -o /tmp/ab-source-timeline-test
+          /tmp/ab-source-timeline-test
+          xcrun swiftc -swift-version 5 -target arm64-apple-macos14.2 Sources/VolumeRouting.swift tests/volume_model_test.swift -o /tmp/ab-volume-test
+          /tmp/ab-volume-test
+          xcrun swiftc -swift-version 5 -target arm64-apple-macos14.2 Sources/GroupVolumeRouting.swift Sources/VolumeEchoGuard.swift tests/group_volume_test.swift -o /tmp/ab-group-volume-test
+          /tmp/ab-group-volume-test
+          xcrun swiftc -swift-version 5 -target arm64-apple-macos14.2 Sources/GlowControl.swift tests/glow_palette_test.swift -framework AppKit -framework CoreGraphics -framework ImageIO -o /tmp/ab-glow-test
+          /tmp/ab-glow-test
+      - name: Rust IPC, loopback metadata and volume regressions
+        working-directory: AirBridgeLite
+        run: |
+          set -euo pipefail
+          cargo test --release --locked --manifest-path vendor/nyx-refrain/Cargo.toml -p nyxr airbridge_glow_tests
+          cargo test --release --locked --manifest-path vendor/nyx-refrain/Cargo.toml -p raop --test ap2_fake_receiver -- --test-threads=1
+      - name: Compile and adhoc sign isolated app
+        working-directory: AirBridgeLite
+        run: bash build-mac.sh
+      - name: Verify binaries and package artifact only
+        working-directory: AirBridgeLite
+        run: |
+          set -euo pipefail
+          APP=build/AirBridgeLite050GlowTest.app
+          codesign --verify --deep --strict "$APP"
+          file "$APP/Contents/MacOS/AirBridgeLite" "$APP/Contents/Resources/nyxr"
+          test "$(lipo -archs "$APP/Contents/MacOS/AirBridgeLite")" = arm64
+          test "$(lipo -archs "$APP/Contents/Resources/nyxr")" = arm64
+          "$APP/Contents/Resources/nyxr" --help >/dev/null
+          ditto -c -k --sequesterRsrc --keepParent "$APP" AirBridgeLite-0.5.0-GlowTest-macOS-arm64.zip
+          unzip -tq AirBridgeLite-0.5.0-GlowTest-macOS-arm64.zip
+          shasum -a 256 AirBridgeLite-0.5.0-GlowTest-macOS-arm64.zip | tee AirBridgeLite-0.5.0-GlowTest-macOS-arm64.zip.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AirBridgeLite-0.5.0-GlowTest-macOS-arm64
+          path: |
+            AirBridgeLite/AirBridgeLite-0.5.0-GlowTest-macOS-arm64.zip
+            AirBridgeLite/AirBridgeLite-0.5.0-GlowTest-macOS-arm64.zip.sha256
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
