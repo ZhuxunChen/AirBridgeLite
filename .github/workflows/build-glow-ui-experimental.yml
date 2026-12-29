@@ -1,0 +1,89 @@
+name: AirBridge Lite 0.5.1 Glow UI experimental build
+on:
+  push:
+    branches:
+      - experiment/homepod-glow-ui-051
+    paths:
+      - AirBridgeLite-0.5.1-GlowUI-source.zip
+      - .github/workflows/build-glow-ui-experimental.yml
+permissions:
+  contents: read
+concurrency:
+  group: airbridge-glow-ui-experimental
+  cancel-in-progress: true
+jobs:
+  build:
+    if: github.repository == 'ZhuxunChen/AirBridgeLite' && github.ref == 'refs/heads/experiment/homepod-glow-ui-051'
+    runs-on: macos-15
+    timeout-minutes: 30
+    env:
+      MACOSX_DEPLOYMENT_TARGET: '14.2'
+      CARGO_TERM_COLOR: never
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Verify experimental source and standard ARM runner
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          echo '6ed2451c83aad239884974982eed5518ae73aed31dd0c1d645989e7a198c4441  AirBridgeLite-0.5.1-GlowUI-source.zip' | shasum -a 256 -c
+          unzip -tq AirBridgeLite-0.5.1-GlowUI-source.zip
+          unzip -q AirBridgeLite-0.5.1-GlowUI-source.zip
+          xcrun swiftc -version
+          rustc --version
+          cargo --version
+      - name: Typecheck and native regressions (no audio playback)
+        working-directory: AirBridgeLite
+        run: |
+          set -euo pipefail
+          python3 prepare_sender.py
+          xcrun swiftc -typecheck -swift-version 5 -target arm64-apple-macos14.2 -import-objc-header Sources/PCMRing.h Sources/*.swift
+          cc -std=c11 -Wall -Wextra -Werror -I Sources Sources/PCMRing.c tests/ring_test.c -o /tmp/ab-ring-test
+          /tmp/ab-ring-test
+          cc -std=c11 -O2 -Wall -Wextra -Werror -I Sources Sources/Timeline.c tests/timeline_test.c -lm -o /tmp/ab-timeline-test
+          /tmp/ab-timeline-test
+          cc -std=c11 -O2 -Wall -Wextra -Werror -I Sources Sources/SourceTimeline.c tests/source_timeline_test.c -lm -o /tmp/ab-source-timeline-test
+          /tmp/ab-source-timeline-test
+          xcrun swiftc -swift-version 5 -target arm64-apple-macos14.2 Sources/VolumeRouting.swift tests/volume_model_test.swift -o /tmp/ab-volume-test
+          /tmp/ab-volume-test
+          xcrun swiftc -swift-version 5 -target arm64-apple-macos14.2 Sources/GroupVolumeRouting.swift Sources/VolumeEchoGuard.swift tests/group_volume_test.swift -o /tmp/ab-group-volume-test
+          /tmp/ab-group-volume-test
+          xcrun swiftc -swift-version 5 -target arm64-apple-macos14.2 Sources/GlowControl.swift tests/glow_palette_test.swift -framework AppKit -framework CoreGraphics -framework ImageIO -o /tmp/ab-glow-test
+          /tmp/ab-glow-test
+      - name: Rust IPC, loopback metadata and volume regressions
+        working-directory: AirBridgeLite
+        run: |
+          set -euo pipefail
+          cargo test --release --locked --manifest-path vendor/nyx-refrain/Cargo.toml -p nyxr airbridge_glow_tests
+          cargo test --release --locked --manifest-path vendor/nyx-refrain/Cargo.toml -p raop --test ap2_fake_receiver -- --test-threads=1
+      - name: Compile and adhoc sign isolated app
+        working-directory: AirBridgeLite
+        run: bash build-mac.sh
+      - name: Verify binaries and package artifact only
+        working-directory: AirBridgeLite
+        run: |
+          set -euo pipefail
+          APP=build/AirBridgeLite051GlowUITest.app
+          codesign --verify --deep --strict "$APP"
+          file "$APP/Contents/MacOS/AirBridgeLite" "$APP/Contents/Resources/nyxr"
+          test "$(lipo -archs "$APP/Contents/MacOS/AirBridgeLite")" = arm64
+          test "$(lipo -archs "$APP/Contents/Resources/nyxr")" = arm64
+          "$APP/Contents/Resources/nyxr" --help >/dev/null
+          "$APP/Contents/MacOS/AirBridgeLite" --dashboard-smoke-test
+          sips -g pixelWidth -g pixelHeight build/AppIcon.png
+          sips -g pixelWidth -g pixelHeight "$APP/Contents/Resources/AppIcon.icns"
+          plutil -lint "$APP/Contents/Info.plist"
+          ditto -c -k --sequesterRsrc --keepParent "$APP" AirBridgeLite-0.5.1-GlowUITest-macOS-arm64.zip
+          unzip -tq AirBridgeLite-0.5.1-GlowUITest-macOS-arm64.zip
+          shasum -a 256 AirBridgeLite-0.5.1-GlowUITest-macOS-arm64.zip | tee AirBridgeLite-0.5.1-GlowUITest-macOS-arm64.zip.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AirBridgeLite-0.5.1-GlowUITest-macOS-arm64
+          path: |
+            AirBridgeLite/AirBridgeLite-0.5.1-GlowUITest-macOS-arm64.zip
+            AirBridgeLite/AirBridgeLite-0.5.1-GlowUITest-macOS-arm64.zip.sha256
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
