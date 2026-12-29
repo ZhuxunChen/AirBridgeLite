@@ -1,4 +1,58 @@
-# AirBridge Lite
+# AirBridge Lite · 0.5.2 Midnight 实验版
+
+> **独立实验分支 · 非正式 Release · macOS 14.2+ · Apple Silicon (ARM64)**  
+> 稳定版与此前预览版保持不变，可在 [main 分支](https://github.com/ZhuxunChen/AirBridgeLite/tree/main) 或 [Releases](https://github.com/ZhuxunChen/AirBridgeLite/releases) 获取。
+
+**让 Mac、HomePod 和兼容的蓝牙音箱组成一套可控音响。**  
+0.5.2 Midnight 以原生、轻量、易用为设计目标，将设备连接、分路音量和 HomePod 灯效集中在紧凑的菜单栏控制台中。
+
+## 下载 · Download
+
+| 文件 | 链接 |
+| --- | --- |
+| 0.5.2 Midnight ARM64 App | [下载 ZIP](https://github.com/ZhuxunChen/AirBridgeLite/raw/refs/heads/experiment/homepod-glow-ui-052/AirBridgeLite-0.5.2-Midnight-macOS-arm64.zip) |
+| 最终对应源码 · Final source | [下载 ZIP](https://github.com/ZhuxunChen/AirBridgeLite/raw/refs/heads/experiment/homepod-glow-ui-052/AirBridgeLite-0.5.2-GlowUI-midnight-source-swiftcompat.zip) |
+| 构建与验证记录 · Validation | [查看记录](AirBridgeLite-0.5.2-Midnight-build-validation.md) |
+
+SHA-256:
+- App ZIP: `b0150ee4c26fcef58f8df3eea1443ee256c98f1452ef94e5b93b158fdbc23191`
+- Source ZIP: `d7d66d584339515b34400e6fb5eae4f5777d0218ddaa8a5b072d98923f132a49`
+
+## 0.5.2 新变化
+
+- **轻量原生控制台**：默认约 414×560，SwiftUI 双标签页「连接与混音 / 灯效」，支持 macOS 浅色/深色、键盘焦点和系统减少动态效果；状态切换短动画，无常驻循环动画或网页框架。
+- **一键连接**：首次手动选定设备，后续快速连接只匹配已发现的精确设备名称与 endpoint，支持取消、断开和恢复本机播放；右键保留高级菜单。
+- **紧凑混音**：清晰显示当前连接路线、总音量和分路音量，保留蓝牙残余微调、系统音量键联动和原有同步调度。
+- **HomePod Glow 灯效界面**：多色渐变预设、1–3 色自由配色、夜间暗蓝、音乐节奏联动和 Apple Music / Spotify 封面跟随；颜色明暗用于图片色板，不是物理硬件亮度控制。节奏由支持 Sound Glow 的 HomePod 原生处理。
+- **原创午夜图标**：以 Mac 和 HomePod 为灵感的新 App 图标。界面借鉴开源 macOS 工具的通用交互思路，不复用其源码或素材。
+
+## 安装和使用
+
+1. 下载 ARM64 ZIP，解压，打开独立的 `AirBridgeLite052GlowUITest.app`。建议先退出其他 AirBridge Lite 版本，保留旧版供回退。
+2. 首次打开按 macOS 正常安全提示操作；本包为 ad-hoc 本地签名，未进行 Apple 公证。
+3. 在系统提示时授予所需的系统音频和本地网络权限。Mac 与 HomePod 使用同一局域网；如需兼容蓝牙音箱请先在系统设置配对。
+4. 左键点击菜单栏图标打开控制台，首次选择设备；以后可使用一键连接。确认各路有声再调整延迟、混音及分路音量。
+5. 在支持声音光晕的 HomePod 上启用家庭 App 的 Sound Glow，并在「灯效」页尝试色板。封面跟随可能需要 Music 自动化权限；可先使用普通色板。关闭时从控制台断开。
+
+## 构建和验证
+
+- 本次 0.5.2 原生 Swift/C 全新本机 ARM64 编译；解决 Swift 6.4.4 下仅测试入口的主线程 actor 隔离报错。
+- 完整 Swift 类型检查、六组原生合成回归、dashboard smoke test、图标、Info.plist、ARM64 及压缩包解包后深度严格签名验证通过。
+- Rust transport 复用已通过此前 0.5.0 CI 回归的 ARM64 二进制；完整 192 个 vendor 文件、Cargo.lock 与 prepare_sender.py 均逐字节一致，复制前后 transport SHA-256 一致并在本机通过 `--help`。本次没有重新本地运行 Rust 测试。详见验证记录。
+- 若自行编译修复后的源码，解压后用 macOS 14.2+、Xcode Command Line Tools、Python 3、Rust/Cargo 运行 `bash build-mac.sh`；该脚本构建及签名，不安装 App，不连接设备。没有订阅或额外付费 API。
+- **真实 HomePod 灯效、蓝牙输出以及声学同步效果尚未进行 0.5.2 实物验证。** 不保证灯光颜色、亮度、时间、设备兼容性或零毫秒延迟。只有支持 Sound Glow 的 HomePod 且启用相关系统功能才可尝试；不应将色板明暗解读为直接控制 LED。
+
+## English overview
+
+AirBridge Lite is a lightweight native macOS menu-bar tool for coordinating Mac speakers, a HomePod, and a compatible paired Bluetooth stereo output. **0.5.2 Midnight** is an independent experimental build, with a compact two-tab SwiftUI dashboard, exact-device one-click reconnect, concise mixer rows, short state animations with Reduce Motion support, redesigned gradient Glow palettes, custom colors, artwork following and an original Mac + HomePod-inspired icon.
+
+**Requirements:** Apple Silicon Mac (arm64), macOS 14.2 or newer. Download and unzip the App above, quit any other version, then open the independent test App and grant only the requested system-audio/local-network permissions. Pair any Bluetooth output in macOS first. Sound Glow requires compatible HomePod software and the Home app setting. Artwork dimming is not a direct hardware LED control.
+
+The native Swift/C application was rebuilt locally and passed the six native regressions, dashboard smoke test, bundle architecture, icon/plist and strict code-sign verification. The Rust transport was reused from the prior CI-tested 0.5.0 build because its 192 vendor files, lockfile and preparation script are identical; its digest and local CLI help were verified. Rust tests were not rerun locally. The App is ad-hoc signed, not notarized. No physical HomePod lighting, Bluetooth playback or acoustic synchronization was tested for this build. No guaranteed zero-delay or device compatibility claims are made.
+
+## 历史版本与架构 · Previous versions
+
+下方保留项目原有介绍及历史发布记录。以下 0.4.2 指上一代预览版，不是本实验分支当前的 0.5.2。
 
 **让 Mac、HomePod 与兼容的蓝牙音箱组成一套可控音响。**
 
@@ -84,3 +138,4 @@ AirBridge Lite 是一款轻量级 macOS 菜单栏音频工具。它将 Mac 系�
 ## 源码与构建
 
 本仓库保留各代源码快照，每个 Release 另附对应版本的源码及校验值。macOS 源码构建需要 Xcode Command Line Tools、Rust 和 Python 3；解压对应源码 ZIP 后运行 `bash build-mac.sh`。第三方组件许可与声明随对应源码和发布包提供；0.4.x 包含 Nyx Refrain (MIT) 及 Microsoft Fluent Emoji (MIT) 的许可与署名。
+
